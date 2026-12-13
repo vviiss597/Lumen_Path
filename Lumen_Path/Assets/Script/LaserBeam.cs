@@ -10,16 +10,33 @@ public class LaserBeam : MonoBehaviour
     public float maxDistance = 30f;
 
     private LineRenderer lineRenderer;
-    private GoalReceiver lastHitGoal; 
+    private GoalReceiver lastHitGoal;
+    private BeamSplitter lastHitSplitter; // 新增：記錄上一瞬間照到的分光器
 
-    void Start()
+    void Awake() // 改成 Awake，確保分光器一開啟子物件時就能立刻抓到 LineRenderer
     {
         lineRenderer = GetComponent<LineRenderer>();
+        Physics2D.queriesStartInColliders = false;
     }
 
     void Update()
     {
         CastLaser();
+    }
+
+    // 新增：當這道雷射被關閉時（例如主雷射移開分光器），自動把照亮的石碑或下一個分光器關掉
+    void OnDisable()
+    {
+        if (lastHitGoal != null)
+        {
+            lastHitGoal.SetLit(false);
+            lastHitGoal = null;
+        }
+        if (lastHitSplitter != null)
+        {
+            lastHitSplitter.SetSplitterActive(false, laserColor);
+            lastHitSplitter = null;
+        }
     }
 
     void CastLaser()
@@ -31,6 +48,7 @@ public class LaserBeam : MonoBehaviour
         lineRenderer.SetPosition(0, currentPos);
 
         GoalReceiver currentHitGoal = null;
+        BeamSplitter currentHitSplitter = null; // 新增：記錄目前這一瞬間照到的分光器
 
         for (int i = 0; i < maxReflections; i++)
         {
@@ -45,6 +63,11 @@ public class LaserBeam : MonoBehaviour
                 {
                     currentDir = Vector2.Reflect(currentDir, hit.normal);
                     currentPos = hit.point + currentDir * 0.01f;
+                }
+                else if (hit.collider.CompareTag("Splitter")) // 新增：偵測到分光器
+                {
+                    currentHitSplitter = hit.collider.GetComponent<BeamSplitter>();
+                    break;
                 }
                 else if (hit.collider.CompareTag("goal"))
                 {
@@ -82,5 +105,18 @@ public class LaserBeam : MonoBehaviour
         }
 
         lastHitGoal = currentHitGoal;
+
+        // 新增：更新分光器狀態（移開就關掉、照到就開啟）
+        if (lastHitSplitter != null && lastHitSplitter != currentHitSplitter)
+        {
+            lastHitSplitter.SetSplitterActive(false, laserColor);
+        }
+
+        if (currentHitSplitter != null)
+        {
+            currentHitSplitter.SetSplitterActive(true, laserColor);
+        }
+
+        lastHitSplitter = currentHitSplitter;
     }
 }

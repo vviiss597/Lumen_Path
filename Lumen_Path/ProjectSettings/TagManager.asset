@@ -7,6 +7,7 @@ TagManager:
   - goal
   - Mirror
   - Ground
+  - Splitter
   layers:
   - Default
   - TransparentFX
